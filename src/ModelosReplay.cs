@@ -18,6 +18,9 @@ namespace GkwvxYtMods.Replay
         [JsonPropertyName("tema")]
         public string Tema { get; set; } = "gkwvxYT";
 
+        [JsonPropertyName("creditos")]
+        public string Creditos { get; set; } = "Feito por gkwvxYT";
+
         [JsonPropertyName("partidaId")]
         public string PartidaId { get; set; } = string.Empty;
 

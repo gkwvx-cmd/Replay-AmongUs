@@ -6,6 +6,7 @@ using System.Reflection;
 using BepInEx;
 using BepInEx.Logging;
 using HarmonyLib;
+using UnityEngine;
 using GkwvxYtMods.Replay;
 
 namespace GkwvxYtMods.Mod
@@ -14,6 +15,14 @@ namespace GkwvxYtMods.Mod
     {
         private static GravadorReplaySessao? _gravador;
         private static ManualLogSource? _log;
+        private static readonly Dictionary<(Type, string), PropertyInfo?> CachePropriedades = new();
+        private static readonly Dictionary<(Type, string), FieldInfo?> CacheCampos = new();
+        private static readonly Dictionary<(Type, string), MethodInfo?> CacheMetodos;
+
+        static ReplayPatches()
+        {
+            CacheMetodos = new Dictionary<(Type, string), MethodInfo?>();
+        }
 
         public static void Inicializar(ManualLogSource log)
         {
@@ -22,6 +31,7 @@ namespace GkwvxYtMods.Mod
 
         public static void AplicarPatches(Harmony harmony)
         {
+            AplicarPatchSeguro(harmony, "MainMenuManager", "Start", nameof(AoAbrirMenu));
             AplicarPatchSeguro(harmony, "ShipStatus", "Start", nameof(AoIniciarPartida));
             AplicarPatchSeguro(harmony, "HudManager", "Update", nameof(AoAtualizarHud));
             AplicarPatchSeguro(harmony, "PlayerControl", "MurderPlayer", nameof(AoEliminarJogador));
@@ -37,21 +47,36 @@ namespace GkwvxYtMods.Mod
                 Type? tipoAlvo = AccessTools.TypeByName(nomeTipo);
                 if (tipoAlvo == null)
                 {
-                    _log?.LogWarning($"[gkwvxYT Replay] Tipo '{nomeTipo}' não encontrado no contexto atual.");
+                    _log?.LogWarning($"[Replay] Tipo não encontrado: {nomeTipo}");
                     return;
                 }
 
                 MethodInfo? metodoAlvo = AccessTools.Method(tipoAlvo, nomeMetodo);
                 MethodInfo? postfix = AccessTools.Method(typeof(ReplayPatches), nomePostfix);
 
-                if (metodoAlvo != null && postfix != null)
+                if (metodoAlvo == null)
                 {
-                    harmony.Patch(metodoAlvo, postfix: new HarmonyMethod(postfix));
+                    _log?.LogWarning($"[Replay] Método não encontrado: {nomeTipo}.{nomeMetodo}");
+                    foreach (var metodo in AccessTools.GetDeclaredMethods(tipoAlvo))
+                    {
+                        if (metodo.Name == nomeMetodo)
+                            _log?.LogInfo($"[Replay] Sobrecarga disponível: {metodo}");
+                    }
+                    return;
                 }
+
+                if (postfix == null)
+                {
+                    _log?.LogError($"[Replay] Postfix não encontrado: {nomePostfix}");
+                    return;
+                }
+
+                harmony.Patch(metodoAlvo, postfix: new HarmonyMethod(postfix));
+                _log?.LogInfo($"[Replay] Hook instalado: {nomeTipo}.{nomeMetodo}");
             }
             catch (Exception ex)
             {
-                _log?.LogWarning($"[gkwvxYT Replay] Falha ao aplicar patch em {nomeTipo}.{nomeMetodo}: {ex.Message}");
+                _log?.LogError($"[Replay] Falha em {nomeTipo}.{nomeMetodo}: {ex}");
             }
         }
 
@@ -131,7 +156,7 @@ namespace GkwvxYtMods.Mod
             }
         }
 
-        public static void AoEliminarJogador(object __instance, object? target)
+        public static void AoEliminarJogador(object __instance, object? __0)
         {
             if (_gravador == null || !_gravador.Gravando)
                 return;
@@ -139,7 +164,7 @@ namespace GkwvxYtMods.Mod
             try
             {
                 object? autorData = LerPropriedadeOuCampo(__instance, "Data");
-                object? alvoData = target != null ? LerPropriedadeOuCampo(target, "Data") : null;
+                object? alvoData = __0 != null ? LerPropriedadeOuCampo(__0, "Data") : null;
 
                 string autor = LerPropriedadeOuCampo(autorData, "PlayerName") as string ?? "Desconhecido";
                 string alvo = LerPropriedadeOuCampo(alvoData, "PlayerName") as string ?? "Desconhecido";
@@ -191,17 +216,71 @@ namespace GkwvxYtMods.Mod
             }
         }
 
+
+        private static GameObject? _botaoReplay;
+
+        public static void AoAbrirMenu(object __instance)
+        {
+            try
+            {
+                if (_botaoReplay != null)
+                {
+                    UnityEngine.Object.Destroy(_botaoReplay);
+                    _botaoReplay = null;
+                }
+
+                var play = LerPropriedadeOuCampo(__instance, "playButton") as PassiveButton;
+                if (play == null)
+                {
+                    _log?.LogWarning("[Replay] PLAY não encontrado.");
+                    return;
+                }
+
+                _botaoReplay = UnityEngine.Object.Instantiate(play.gameObject);
+                _botaoReplay.transform.SetParent(play.transform.parent, false);
+                _botaoReplay.transform.localPosition =
+                    play.transform.localPosition + new Vector3(0f, -0.8f, 0f);
+
+                var botao = _botaoReplay.GetComponent<PassiveButton>();
+                if (botao == null) return;
+
+                botao.ChangeButtonText("REPLAY");
+                botao.AddOnClickListeners(Il2CppInterop.Runtime.DelegateSupport.ConvertDelegate<Il2CppSystem.Action>(new Action(AbrirListaReplays)));
+
+                _log?.LogInfo("[Replay] Botão REPLAY criado.");
+            }
+            catch (Exception ex)
+            {
+                _log?.LogError($"[Replay] Erro no botão: {ex}");
+            }
+        }
+
+        private static void AbrirListaReplays()
+        {
+            string pasta = Path.Combine(Paths.BepInExRootPath, "GkwvxYtReplays");
+            Directory.CreateDirectory(pasta);
+
+            string[] arquivos = Directory.GetFiles(pasta, "*.ndjson");
+            _log?.LogInfo($"[Replay] {arquivos.Length} replay(s) encontrado(s).");
+
+            foreach (string arquivo in arquivos)
+                _log?.LogInfo($"[Replay] {Path.GetFileName(arquivo)}");
+        }
+
         private static object? LerPropriedadeOuCampo(object? obj, string nome)
         {
             if (obj == null)
                 return null;
 
             Type t = obj.GetType();
-            PropertyInfo? prop = AccessTools.Property(t, nome);
+            var chave = (t, nome);
+            if (!CachePropriedades.TryGetValue(chave, out PropertyInfo? prop))
+                CachePropriedades[chave] = prop = AccessTools.Property(t, nome);
             if (prop != null)
                 return prop.GetValue(obj);
 
-            FieldInfo? field = AccessTools.Field(t, nome);
+            if (!CacheCampos.TryGetValue(chave, out FieldInfo? field))
+                CacheCampos[chave] = field = AccessTools.Field(t, nome);
             if (field != null)
                 return field.GetValue(obj);
 
@@ -213,7 +292,9 @@ namespace GkwvxYtMods.Mod
             if (obj == null)
                 return null;
 
-            MethodInfo? metodo = AccessTools.Method(obj.GetType(), nomeMetodo, Type.EmptyTypes);
+            var chave = (obj.GetType(), nomeMetodo);
+            if (!CacheMetodos.TryGetValue(chave, out MethodInfo? metodo))
+                CacheMetodos[chave] = metodo = AccessTools.Method(obj.GetType(), nomeMetodo, Type.EmptyTypes);
             return metodo?.Invoke(obj, null);
         }
     }

@@ -14,6 +14,7 @@ namespace GkwvxYtMods.Replay
         private readonly FilmeReplay _filme;
         private readonly Stopwatch _relogio = new();
         private readonly List<EventoReplay> _eventosPendentes = new();
+        private List<PosicaoJogador> _ultimosJogadores = new();
         private readonly int _intervaloMinimoMs;
         private long _ultimoFrameMs = -1;
 
@@ -88,6 +89,8 @@ namespace GkwvxYtMods.Replay
                 });
             }
 
+            _ultimosJogadores = snapshotJogadores;
+
             var frame = new FrameReplay
             {
                 TempoMs = agoraMs,
@@ -105,7 +108,7 @@ namespace GkwvxYtMods.Replay
             if (_relogio.IsRunning)
             {
                 RegistrarEvento("fim_partida");
-                CapturarTick(Array.Empty<PosicaoJogador>(), forcar: true);
+                CapturarTick(_ultimosJogadores, forcar: true);
                 _relogio.Stop();
             }
 
