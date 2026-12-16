@@ -27,37 +27,71 @@ namespace GkwvxYtMods.Replay
                 throw new ArgumentException("Caminho de arquivo inválido.", nameof(caminhoArquivo));
             if (filme == null)
                 throw new ArgumentNullException(nameof(filme));
+            if (maxBytes < 0)
+                throw new ArgumentOutOfRangeException(nameof(maxBytes));
+            if (maxFrames < 0)
+                throw new ArgumentOutOfRangeException(nameof(maxFrames));
             if (filme.Frames.Count > maxFrames)
                 throw new InvalidOperationException($"Limite de frames excedido ({filme.Frames.Count} > {maxFrames}).");
 
-            string? diretorio = Path.GetDirectoryName(caminhoArquivo);
-            if (!string.IsNullOrEmpty(diretorio))
-                Directory.CreateDirectory(diretorio);
+            string caminhoCompleto = Path.GetFullPath(caminhoArquivo);
+            string diretorio = Path.GetDirectoryName(caminhoCompleto)
+                               ?? throw new InvalidOperationException("Não foi possível determinar a pasta de destino.");
+            Directory.CreateDirectory(diretorio);
+            string temporario = Path.Combine(
+                diretorio,
+                $".{Path.GetFileName(caminhoCompleto)}.{Guid.NewGuid():N}.tmp");
 
-            using var mem = new MemoryStream();
-            using (var writer = new StreamWriter(mem, new UTF8Encoding(false), bufferSize: 16 * 1024, leaveOpen: true))
+            try
             {
-                filme.Cabecalho.Tipo = "cabecalho";
-                writer.WriteLine(JsonSerializer.Serialize(filme.Cabecalho, OpcoesJson));
-
-                long ultimoTempo = -1;
-                foreach (var frame in filme.Frames)
+                long bytesGravados = 0;
+                using (var stream = new FileStream(
+                    temporario,
+                    FileMode.CreateNew,
+                    FileAccess.Write,
+                    FileShare.None,
+                    bufferSize: 16 * 1024,
+                    FileOptions.SequentialScan))
                 {
-                    if (frame.TempoMs < 0 || frame.TempoMs < ultimoTempo)
-                        throw new InvalidDataException($"Timestamp fora de ordem no frame: {frame.TempoMs} ms.");
+                    filme.Cabecalho.Tipo = "cabecalho";
+                    bytesGravados = GravarLinha(stream, filme.Cabecalho, bytesGravados, maxBytes);
 
-                    ultimoTempo = frame.TempoMs;
-                    frame.Tipo = "frame";
-                    writer.WriteLine(JsonSerializer.Serialize(frame, OpcoesJson));
+                    long ultimoTempo = -1;
+                    foreach (var frame in filme.Frames)
+                    {
+                        if (frame.TempoMs < 0 || frame.TempoMs < ultimoTempo)
+                            throw new InvalidDataException($"Timestamp fora de ordem no frame: {frame.TempoMs} ms.");
+
+                        ultimoTempo = frame.TempoMs;
+                        frame.Tipo = "frame";
+                        bytesGravados = GravarLinha(stream, frame, bytesGravados, maxBytes);
+                    }
+
+                    stream.Flush(flushToDisk: true);
                 }
 
-                writer.Flush();
+                File.Move(temporario, caminhoCompleto, overwrite: true);
             }
+            finally
+            {
+                if (File.Exists(temporario))
+                    File.Delete(temporario);
+            }
+        }
 
-            if (maxBytes > 0 && mem.Length > maxBytes)
-                throw new InvalidOperationException($"Replay excede o limite de {maxBytes} bytes ({mem.Length} bytes).");
+        private static long GravarLinha(Stream stream, object registro, long bytesGravados, long maxBytes)
+        {
+            byte[] linha = JsonSerializer.SerializeToUtf8Bytes(registro, registro.GetType(), OpcoesJson);
+            if (linha.Length > TamanhoMaximoLinhaBytes)
+                throw new InvalidOperationException($"Registro excede o limite de {TamanhoMaximoLinhaBytes} bytes por linha.");
 
-            File.WriteAllBytes(caminhoArquivo, mem.ToArray());
+            long novoTotal = bytesGravados + linha.Length + 1L;
+            if (maxBytes > 0 && novoTotal > maxBytes)
+                throw new InvalidOperationException($"Replay excede o limite de {maxBytes} bytes ({novoTotal} bytes).");
+
+            stream.Write(linha);
+            stream.WriteByte((byte)'\n');
+            return novoTotal;
         }
 
         public static FilmeReplay Carregar(

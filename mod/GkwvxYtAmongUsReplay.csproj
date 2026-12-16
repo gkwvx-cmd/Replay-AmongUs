@@ -6,6 +6,7 @@
     <RootNamespace>GkwvxYtMods.Mod</RootNamespace>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
+    <BepInExPath Condition="'$(BepInExPath)' == ''">/sdcard/Download/BepInEx</BepInExPath>
     <RestoreAdditionalProjectSources>
       https://api.nuget.org/v3/index.json;
       https://nuget.bepinex.dev/v3/index.json
@@ -27,31 +28,31 @@
 
   <ItemGroup>
     <Reference Include="UnityEngine.CoreModule">
-      <HintPath>/sdcard/Download/BepInEx/unity-libs/UnityEngine.CoreModule.dll</HintPath>
+      <HintPath>$(BepInExPath)/unity-libs/UnityEngine.CoreModule.dll</HintPath>
     </Reference>
     <Reference Include="UnityEngine">
-      <HintPath>/sdcard/Download/BepInEx/unity-libs/UnityEngine.dll</HintPath>
+      <HintPath>$(BepInExPath)/unity-libs/UnityEngine.dll</HintPath>
     </Reference>
   </ItemGroup>
 
 
   <ItemGroup>
     <Reference Include="Assembly-CSharp">
-      <HintPath>/sdcard/Download/BepInEx/interop/Assembly-CSharp.dll</HintPath>
+      <HintPath>$(BepInExPath)/interop/Assembly-CSharp.dll</HintPath>
     </Reference>
   </ItemGroup>
 
 
   <ItemGroup>
     <Reference Include="UnityEngine.UI">
-      <HintPath>/sdcard/Download/BepInEx/unity-libs/UnityEngine.UI.dll</HintPath>
+      <HintPath>$(BepInExPath)/unity-libs/UnityEngine.UI.dll</HintPath>
     </Reference>
   </ItemGroup>
 
 
   <ItemGroup>
     <Reference Include="Il2Cppmscorlib">
-      <HintPath>/sdcard/Download/BepInEx/interop/Il2Cppmscorlib.dll</HintPath>
+      <HintPath>$(BepInExPath)/interop/Il2Cppmscorlib.dll</HintPath>
     </Reference>
   </ItemGroup>
 

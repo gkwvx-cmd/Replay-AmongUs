@@ -113,9 +113,30 @@ namespace GkwvxYtMods.Replay
             }
 
             Directory.CreateDirectory(pastaSaida);
-            string caminhoArquivo = Path.Combine(pastaSaida, $"{_filme.Cabecalho.PartidaId}.ndjson");
+            string nomeSeguro = SanitizarNomeArquivo(_filme.Cabecalho.PartidaId);
+            string sufixoUnico = Guid.NewGuid().ToString("N");
+            string caminhoArquivo = Path.Combine(
+                pastaSaida,
+                $"{nomeSeguro}_{DateTime.UtcNow:yyyyMMdd_HHmmss_fff}_{sufixoUnico}.ndjson");
             NdjsonReplayStorage.Salvar(caminhoArquivo, _filme);
             return _filme;
+        }
+
+        private static string SanitizarNomeArquivo(string identificador)
+        {
+            var nome = new System.Text.StringBuilder(Math.Min(identificador.Length, 80));
+            foreach (char caractere in identificador)
+            {
+                if (nome.Length == 80)
+                    break;
+
+                nome.Append(char.IsLetterOrDigit(caractere) || caractere is '-' or '_' or '.'
+                    ? caractere
+                    : '_');
+            }
+
+            string resultado = nome.ToString().Trim('.', ' ');
+            return string.IsNullOrWhiteSpace(resultado) ? "replay" : resultado;
         }
     }
 }
