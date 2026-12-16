@@ -1,10 +1,10 @@
 # gkwvxYT — Among Us Replay (NDJSON Offline & Visualizador)
 
-​Projeto em C# (.NET 6.0) com identidade e tema gkwvxYT (gkwvx-cmd) para serialização, leitura, validação e visualização offline de replays em formato NDJSON, acompanhado de testes unitários com partidas sintéticas e integração com o mod GkwvxYtAmongUsReplay.dll para Among Us via BepInEx (IL2CPP) e HarmonyX.
+​Projeto em C# com identidade e tema gkwvxYT (gkwvx-cmd): visualizador offline e testes em .NET 10, com o plugin BepInEx/IL2CPP em .NET 6 para manter compatibilidade com a versão atual de HarmonyX/MonoMod.
 
 # ​Requisitos
 
-​SDK .NET 6.0 para compilar, executar o visualizador/leitor offline e rodar os testes unitários (xUnit).
+​SDK .NET 10.0 para compilar, executar o visualizador/leitor offline e rodar os testes unitários (xUnit); o plugin BepInEx permanece direcionado a .NET 6.0 por compatibilidade com HarmonyX/MonoMod.
 ​Among Us (PC ou Android) com BepInEx (BepInEx.Unity.IL2CPP e HarmonyX) configurado caso você vá carregar o mod dentro do jogo.
 ​Ferramenta de gerenciamento de arquivos (como ZArchiver no celular) caso esteja movendo a DLL compilada para a pasta do jogo.
 
@@ -27,9 +27,9 @@ via reflexão (AccessTools) para capturar início, movimentação, eliminações
 
 ​mod/GkwvxYtAmongUsReplay.csproj — projeto de compilação da DLL do mod GkwvxYtAmongUsReplay.dll.
 
-​tests/GkwvxYtReplay.Tests.csproj e tests/ReplayNdjsonTests.cs — testes automatizados com partidas sintéticas.
+​tests/GkwvxYtReplay.Tests.csproj e os arquivos `tests/*Tests.cs` — testes automatizados com partidas sintéticas.
 
-​.github/workflows/build.yml — pipeline de CI que executa os testes offline, compila a DLL do mod e publica o artefato.
+​.github/workflows/build.yml — pipeline de CI que executa os testes offline.
 
 # ​Instalação do Mod (GkwvxYtAmongUsReplay.dll)
 
@@ -47,9 +47,11 @@ via reflexão (AccessTools) para capturar início, movimentação, eliminações
 
 # ​Como Compilar e Rodar Offline
 
-​Testes automatizados: dotnet test tests/GkwvxYtReplay.Tests.csproj
-​Visualizador offline: dotnet run --project src/GkwvxYtReplay.csproj
-​Build do mod: dotnet build mod/GkwvxYtAmongUsReplay.csproj -c Release
+​Testes automatizados: `dotnet test tests/GkwvxYtReplay.Tests.csproj -c Release`
+​Visualizador offline: `dotnet run --project src/GkwvxYtReplay.csproj`
+​Build do mod no Termux (ajuste o caminho se o BepInEx estiver em outro local): `dotnet build mod/GkwvxYtAmongUsReplay.csproj -c Release -p:BepInExPath=/sdcard/Download/BepInEx`
+
+O build do mod depende das DLLs locais do jogo/BepInEx em `interop/` e `unity-libs/`; elas não são incluídas no repositório nem no build offline do GitHub Actions.
 
 # Licença e Segurança
 
